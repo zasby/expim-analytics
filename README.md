@@ -4,6 +4,7 @@
 
 - Задание: [docs/assignment.md](docs/assignment.md)
 - Архитектура и структура БД (задание №1): [docs/architecture.md](docs/architecture.md)
+- Развитие и эксплуатация (задание №3): [docs/answers.md](docs/answers.md)
 - Требования и решения (OpenSpec): [openspec/changes/archive/2026-12-17-add-fifo-ledger-core](openspec/changes/archive/2026-12-17-add-fifo-ledger-core/)
 
 Состав:
