@@ -1,0 +1,28 @@
+{
+  "name": "expim-analytics",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @expim/core db:migrate",
+    "db:seed": "pnpm --filter @expim/core db:seed",
+    "db:reset": "pnpm --filter @expim/core db:reset",
+    "recalc:full": "pnpm --filter @expim/core recalc:full",
+    "bench": "pnpm --filter @expim/core bench",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

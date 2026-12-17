@@ -1,0 +1,13 @@
+{
+  "description": "Сценарий FBO: «Товар А» закуплен на свой склад, 04.12 отгружен 2 шт на склад Ozon FBO и 05.12 продан с него. Используется вместе со справочниками из assignment.json.",
+  "purchases": [
+    { "sku": "A", "warehouse": "own", "qty": 1, "unitCost": 80000, "occurredAt": "2026-12-01T10:00:00+03:00" },
+    { "sku": "A", "warehouse": "own", "qty": 3, "unitCost": 100000, "occurredAt": "2026-12-03T10:00:00+03:00" }
+  ],
+  "transfers": [
+    { "sku": "A", "from": "own", "to": "ozon-fbo", "qty": 2, "occurredAt": "2026-12-04T09:00:00+03:00" }
+  ],
+  "marketplaceEvents": [
+    { "source": "ozon", "event": { "kind": "sale", "externalId": "fbo-posting-1", "sku": "OZ-A-001", "qty": 2, "unitPrice": 150000, "occurredAt": "2026-12-05T12:00:00+03:00", "warehouseCode": "ozon-fbo" } }
+  ]
+}

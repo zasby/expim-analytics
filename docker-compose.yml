@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    # стандартная сеть: не создаём отдельную подсеть под проект
+    network_mode: bridge
+    environment:
+      POSTGRES_USER: expim
+      POSTGRES_PASSWORD: expim
+      POSTGRES_DB: expim
+    ports:
+      - "5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expim -d expim"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

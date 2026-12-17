@@ -1,0 +1,40 @@
+{
+  "description": "Тестовые данные из задания EXPIM. Схема FBS: товар хранится на своём складе, площадки продают с него. Суммы в копейках, время — Europe/Moscow.",
+  "products": [
+    { "sku": "A", "name": "Товар А" },
+    { "sku": "B", "name": "Товар Б" }
+  ],
+  "warehouses": [
+    { "code": "own", "name": "Свой склад", "type": "own" },
+    { "code": "ozon-fbo", "name": "Ozon FBO", "type": "fbo", "marketplace": "ozon" },
+    { "code": "wb-fbo", "name": "WB FBO", "type": "fbo", "marketplace": "wb" }
+  ],
+  "listings": [
+    { "marketplace": "ozon", "externalId": "OZ-A-001", "sku": "A" },
+    { "marketplace": "wb", "externalId": "123456", "sku": "A" },
+    { "marketplace": "ozon", "externalId": "OZ-B-001", "sku": "B" },
+    { "marketplace": "wb", "externalId": "123457", "sku": "B" }
+  ],
+  "purchases": [
+    { "sku": "A", "warehouse": "own", "qty": 1, "unitCost": 80000, "occurredAt": "2026-12-01T10:00:00+03:00" },
+    { "sku": "A", "warehouse": "own", "qty": 3, "unitCost": 100000, "occurredAt": "2026-12-03T10:00:00+03:00" },
+    { "sku": "B", "warehouse": "own", "qty": 5, "unitCost": 60000, "occurredAt": "2026-12-04T10:00:00+03:00" }
+  ],
+  "marketplaceEvents": [
+    { "source": "ozon", "event": { "kind": "sale", "externalId": "posting-1", "sku": "OZ-A-001", "qty": 2, "unitPrice": 150000, "occurredAt": "2026-12-05T12:00:00+03:00" } },
+    { "source": "wb", "event": { "kind": "sale", "externalId": "srid-1", "sku": "123456", "qty": 1, "unitPrice": 150000, "occurredAt": "2026-12-06T12:00:00+03:00" } },
+    { "source": "ozon", "event": { "kind": "sale", "externalId": "posting-2", "sku": "OZ-B-001", "qty": 2, "unitPrice": 120000, "occurredAt": "2026-12-07T12:00:00+03:00" } },
+
+    { "source": "ozon", "event": { "kind": "expense", "externalId": "posting-1:commission", "sku": "OZ-A-001", "saleExternalId": "posting-1", "type": "commission", "amount": 30000, "occurredAt": "2026-12-05T12:00:00+03:00" } },
+    { "source": "ozon", "event": { "kind": "expense", "externalId": "posting-1:logistics", "sku": "OZ-A-001", "saleExternalId": "posting-1", "type": "logistics", "amount": 10000, "occurredAt": "2026-12-05T12:00:00+03:00" } },
+    { "source": "ozon", "event": { "kind": "expense", "externalId": "posting-1:ads", "sku": "OZ-A-001", "saleExternalId": "posting-1", "type": "ads", "amount": 15000, "occurredAt": "2026-12-05T12:00:00+03:00" } },
+
+    { "source": "wb", "event": { "kind": "expense", "externalId": "srid-1:commission", "sku": "123456", "saleExternalId": "srid-1", "type": "commission", "amount": 15000, "occurredAt": "2026-12-06T12:00:00+03:00" } },
+    { "source": "wb", "event": { "kind": "expense", "externalId": "srid-1:logistics", "sku": "123456", "saleExternalId": "srid-1", "type": "logistics", "amount": 5000, "occurredAt": "2026-12-06T12:00:00+03:00" } },
+    { "source": "wb", "event": { "kind": "expense", "externalId": "srid-1:ads", "sku": "123456", "saleExternalId": "srid-1", "type": "ads", "amount": 10000, "occurredAt": "2026-12-06T12:00:00+03:00" } },
+
+    { "source": "ozon", "event": { "kind": "expense", "externalId": "posting-2:commission", "sku": "OZ-B-001", "saleExternalId": "posting-2", "type": "commission", "amount": 24000, "occurredAt": "2026-12-07T12:00:00+03:00" } },
+    { "source": "ozon", "event": { "kind": "expense", "externalId": "posting-2:logistics", "sku": "OZ-B-001", "saleExternalId": "posting-2", "type": "logistics", "amount": 12000, "occurredAt": "2026-12-07T12:00:00+03:00" } },
+    { "source": "ozon", "event": { "kind": "expense", "externalId": "posting-2:ads", "sku": "OZ-B-001", "saleExternalId": "posting-2", "type": "ads", "amount": 8000, "occurredAt": "2026-12-07T12:00:00+03:00" } }
+  ]
+}
