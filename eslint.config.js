@@ -12,4 +12,8 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
+  {
+    files: ["apps/web/src/**"],
+    languageOptions: { globals: globals.browser },
+  },
 );

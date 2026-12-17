@@ -10,3 +10,13 @@ export { getPnlReport, getFreshness, PNL_REPORT_SQL, type PnlReport, type PnlRow
 export { getStock, type StockReport, type StockLayerRow } from "./pnl/stock.js";
 export { getDrilldown, type Drilldown, type DrilldownFilter } from "./pnl/drilldown.js";
 export { loadFixture, readFixture, referenceOnly, type Fixture } from "./fixtures.js";
+export {
+  getDailySeries,
+  getReference,
+  listPurchases,
+  listSales,
+  type DailyPoint,
+  type PurchaseListItem,
+  type SaleListItem,
+  type Reference,
+} from "./pnl/operations.js";

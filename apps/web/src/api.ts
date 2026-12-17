@@ -1,0 +1,94 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type {
+  DailyPoint,
+  Drilldown,
+  PnlReport,
+  PurchaseListItem,
+  Reference,
+  SaleListItem,
+  StockReport,
+} from "@expim/core";
+import type { Period } from "./period";
+
+// JSON превращает Date в строку — отражаем это в типах ответа
+type Json<T> = T extends Date
+  ? string
+  : T extends (infer U)[]
+    ? Json<U>[]
+    : T extends object
+      ? { [K in keyof T]: Json<T[K]> }
+      : T;
+
+export class ApiError extends Error {}
+
+async function request<T>(url: string, init?: RequestInit): Promise<Json<T>> {
+  const res = await fetch(url, {
+    ...init,
+    headers: init?.body ? { "content-type": "application/json" } : undefined,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(body.error ?? `Ошибка ${res.status}`);
+  return body;
+}
+
+const qs = (params: { [key: string]: string | number | undefined } | Period) =>
+  new URLSearchParams(
+    Object.entries(params as Record<string, string | number | undefined>).filter((e): e is [string, string | number] => e[1] !== undefined).map(([k, v]) => [k, String(v)]),
+  ).toString();
+
+const opts = { placeholderData: keepPreviousData } as const;
+
+export const useReference = () =>
+  useQuery({ queryKey: ["reference"], queryFn: () => request<Reference>("/api/reference") });
+
+export const useReport = (p: Period) =>
+  useQuery({ queryKey: ["report", p], queryFn: () => request<PnlReport>(`/api/report?${qs(p)}`), ...opts });
+
+export const useDaily = (p: Period) =>
+  useQuery({ queryKey: ["daily", p], queryFn: () => request<DailyPoint[]>(`/api/daily?${qs(p)}`), ...opts });
+
+export const useStock = (asOf: string) =>
+  useQuery({ queryKey: ["stock", asOf], queryFn: () => request<StockReport>(`/api/stock?${qs({ asOf })}`), ...opts });
+
+export const useSales = (p: Period) =>
+  useQuery({ queryKey: ["sales", p], queryFn: () => request<SaleListItem[]>(`/api/sales?${qs(p)}`), ...opts });
+
+export const usePurchases = (p: Period) =>
+  useQuery({ queryKey: ["purchases", p], queryFn: () => request<PurchaseListItem[]>(`/api/purchases?${qs(p)}`), ...opts });
+
+export interface Slice {
+  productId?: number;
+  marketplaceId?: number;
+}
+
+export const useDrilldown = (p: Period, slice: Slice | null) =>
+  useQuery({
+    queryKey: ["drilldown", p, slice],
+    queryFn: () => request<Drilldown>(`/api/drilldown?${qs({ ...p, ...slice })}`),
+    enabled: slice !== null,
+  });
+
+export interface PurchaseBody {
+  productId: number;
+  warehouseId: number;
+  qty: number;
+  unitCost: number;
+  occurredAt: string;
+}
+
+export interface SaleBody {
+  marketplaceId: number;
+  productId: number;
+  warehouseId: number;
+  qty: number;
+  unitPrice: number;
+  occurredAt: string;
+}
+
+export const createPurchase = (body: PurchaseBody) =>
+  request<{ id: number }>("/api/purchases", { method: "POST", body: JSON.stringify(body) });
+
+export const createSale = (body: SaleBody) =>
+  request<{ id: number }>("/api/sales", { method: "POST", body: JSON.stringify(body) });
+
+export type { Json };
