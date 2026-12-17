@@ -4,7 +4,7 @@
 
 - Задание: [docs/assignment.md](docs/assignment.md)
 - Архитектура и структура БД (задание №1): [docs/architecture.md](docs/architecture.md)
-- Требования и решения (OpenSpec): [openspec/changes/add-fifo-ledger-core](openspec/changes/add-fifo-ledger-core/)
+- Требования и решения (OpenSpec): [openspec/changes/archive/2026-12-17-add-fifo-ledger-core](openspec/changes/archive/2026-12-17-add-fifo-ledger-core/)
 
 > Статус: готово учётное ядро (`packages/core`): схема, FIFO, очередь пересчёта, отчёты, тесты. API и дашборд на React — следующий change (`add-analytics-dashboard`).
 

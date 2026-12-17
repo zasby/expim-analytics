@@ -1,6 +1,6 @@
 # Архитектура и структура данных
 
-Ответ на задание №1. Подробные решения с альтернативами описаны в [design.md](../openspec/changes/add-fifo-ledger-core/design.md), требования со сценариями — в [спеках](../openspec/changes/add-fifo-ledger-core/specs/).
+Ответ на задание №1. Подробные решения с альтернативами описаны в [design.md](../openspec/changes/archive/2026-12-17-add-fifo-ledger-core/design.md), требования со сценариями — в [спеках](../openspec/specs/).
 
 ## Схема системы
 
