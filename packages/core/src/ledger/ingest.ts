@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
 import type pg from "pg";
-import { withTx, type Db } from "../db/pool.js";
+import { withTx, type Db } from "../db/tx.js";
 import {
   recordExpenseTx,
   recordSaleTx,
@@ -45,7 +44,8 @@ export async function ingestEvent(pool: pg.Pool, source: string, event: Marketpl
 }
 
 export async function ingestEventTx(db: Db, source: string, event: MarketplaceEvent): Promise<IngestResult> {
-  const hash = payloadHash(event);
+  const { rows: h } = await db.query<{ hash: string }>("SELECT md5($1) AS hash", [stablePayload(event)]);
+  const hash = h[0]!.hash;
   // Лок по ключу события до проверки «есть ли уже»: FOR UPDATE по ещё не существующей строке
   // ничего не блокирует, и две параллельные доставки создали бы две операции.
   await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 1))", [source, event.externalId]);
@@ -110,9 +110,9 @@ export async function ingestEventTx(db: Db, source: string, event: MarketplaceEv
 
 const tableOf = (event: MarketplaceEvent) => (event.kind === "sale" ? "sales" : "expenses");
 
-function payloadHash(event: MarketplaceEvent): string {
-  const stable = JSON.stringify(event, Object.keys(event).sort());
-  return createHash("sha256").update(stable).digest("hex");
+/** Стабильное представление события (ключи по алфавиту); хэш от него считает Postgres (md5) — без node:crypto. */
+function stablePayload(event: MarketplaceEvent): string {
+  return JSON.stringify(event, Object.keys(event).sort());
 }
 
 async function upsertRaw(

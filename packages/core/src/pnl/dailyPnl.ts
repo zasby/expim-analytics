@@ -1,4 +1,4 @@
-import type { Db } from "../db/pool.js";
+import type { Db } from "../db/tx.js";
 
 /**
  * Пересборка daily_pnl пары (товар, склад) с бизнес-дня момента `from` включительно.

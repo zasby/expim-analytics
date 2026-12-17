@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
-import type { Db } from "../db/pool.js";
+import type { Db } from "../db/tx.js";
 
-export const PNL_REPORT_SQL = readFileSync(new URL("../../sql/pnl_report.sql", import.meta.url), "utf8");
+import { PNL_REPORT_SQL } from "./reportSql.js";
+
+export { PNL_REPORT_SQL };
 
 /** Бизнес-дата YYYY-MM-DD (Europe/Moscow). */
 export type BusinessDate = string;

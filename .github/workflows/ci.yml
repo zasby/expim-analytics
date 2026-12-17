@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: expim
+          POSTGRES_PASSWORD: expim
+          POSTGRES_DB: expim
+        ports: ["5440:5432"]
+        options: >-
+          --health-cmd "pg_isready -U expim -d expim"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env
+      - name: Тестовая БД
+        run: PGPASSWORD=expim psql -h localhost -p 5440 -U expim -d expim -c "CREATE DATABASE expim_test"
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Сборка web (обычная и демо)
+        run: |
+          pnpm --filter @expim/web build
+          VITE_DEMO=1 pnpm --filter @expim/web exec vite build --outDir dist-demo

@@ -2,10 +2,11 @@
 
 Учётное ядро модуля аналитики для товарного бизнеса на Ozon и Wildberries: себестоимость продаж по FIFO, остатки и их стоимость, P&L по товарам и площадкам, детализация любой цифры до исходных операций. Ядро рассчитано на большой объём данных и на исправления задним числом.
 
+- **Демо по ссылке: https://zasby.github.io/expim-analytics/** — открывается без установки, см. «Демо без сервера» ниже
 - Задание: [docs/assignment.md](docs/assignment.md)
 - Архитектура и структура БД (задание №1): [docs/architecture.md](docs/architecture.md)
 - Развитие и эксплуатация (задание №3): [docs/answers.md](docs/answers.md)
-- Требования и решения (OpenSpec): [openspec/changes/archive/2026-12-17-add-fifo-ledger-core](openspec/changes/archive/2026-12-17-add-fifo-ledger-core/)
+- Требования (OpenSpec): [openspec/specs](openspec/specs/), решения и задачи: [openspec/changes/archive](openspec/changes/archive/)
 
 Состав:
 - `packages/core` — учётное ядро: схема, FIFO, очередь пересчёта, отчёты;
@@ -29,6 +30,17 @@ pnpm db:seed      # тестовые данные задания + пересч�
 ```bash
 pnpm dev          # API на 127.0.0.1:3001 + дашборд на http://localhost:5173
 ```
+
+## Демо без сервера (GitHub Pages)
+
+GitHub Pages отдаёт только статические файлы, поэтому для ссылки собран отдельный вариант дашборда. В нём **то же учётное ядро и тот же Postgres работают прямо в браузере**: PGlite — сборка Postgres, скомпилированная в WebAssembly.
+
+- Применяются те же SQL-миграции, загружаются те же данные задания. Отчёт строится тем же `pnl_report.sql`, FIFO считает тот же код.
+- Запросы `/api/*` обслуживает встроенный в страницу обработчик с тем же контрактом, что у Fastify ([apps/web/src/demo](apps/web/src/demo/)).
+- Добавленные операции хранятся в IndexedDB браузера посетителя. Кнопка «Сбросить демо» возвращает данные задания.
+- Первый запуск занимает несколько секунд: база создаётся и заполняется в браузере.
+
+Это витрина. **Основное решение — серверное:** Postgres 16 в Docker, API на Fastify, параллельные обработчики очереди. На нём работают тесты и нагрузочный замер. Сборка демо: `VITE_DEMO=1 pnpm --filter @expim/web exec vite build`. Публикация выполняется через GitHub Actions ([.github/workflows/pages.yml](.github/workflows/pages.yml)), а CI с линтом, типами и тестами на Postgres — в [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Дашборд
 
@@ -140,4 +152,4 @@ docker compose exec -T postgres psql -U expim -d expim -c "PREPARE r(date, date)
 - Расходы привязаны к продаже, распределения периодных расходов нет.
 - Нет авторизации: API слушает только `127.0.0.1`.
 - Возвраты, перемещения и исправления операций есть в ядре и тестах, но не в интерфейсе.
-- Ядро и API запускаются через `tsx`. Сборка web (`pnpm --filter @expim/web build`) настроена, но локально не запускалась — её проверяет CI.
+- Ядро и API запускаются через `tsx`. Сборку web проверяет CI. Локально собиралась только демо-сборка для Pages.

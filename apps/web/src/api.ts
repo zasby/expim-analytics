@@ -21,7 +21,18 @@ type Json<T> = T extends Date
 
 export class ApiError extends Error {}
 
+/** Демо-сборка (GitHub Pages): тот же контракт /api/*, но обслуживается ядром на PGlite в браузере. */
+export const IS_DEMO = import.meta.env.VITE_DEMO === "1";
+
 async function request<T>(url: string, init?: RequestInit): Promise<Json<T>> {
+  if (IS_DEMO) {
+    const { handleDemoRequest } = await import("./demo/backend");
+    const [status, body] = await handleDemoRequest(url, init);
+    // как по сети: даты становятся строками ISO
+    const json = JSON.parse(JSON.stringify(body)) as { error?: string };
+    if (status >= 400) throw new ApiError(json.error ?? `Ошибка ${status}`);
+    return json as Json<T>;
+  }
   const res = await fetch(url, {
     ...init,
     headers: init?.body ? { "content-type": "application/json" } : undefined,

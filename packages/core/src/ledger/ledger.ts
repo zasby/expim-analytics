@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { withTx, type Db } from "../db/pool.js";
+import { withTx, type Db } from "../db/tx.js";
 import { enqueue } from "../queue/enqueue.js";
 import { lockPairs } from "../queue/locks.js";
 import { recalcPair } from "../fifo/recalc.js";

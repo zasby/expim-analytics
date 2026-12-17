@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import type pg from "pg";
-import { withTx } from "./db/pool.js";
+import { withTx } from "./db/tx.js";
 import { ingestEventTx, type MarketplaceEvent } from "./ledger/ingest.js";
 import { recordPurchaseTx, recordTransferTx } from "./ledger/ledger.js";
 
@@ -11,12 +10,6 @@ export interface Fixture {
   purchases?: { sku: string; warehouse: string; qty: number; unitCost: number; occurredAt: string }[];
   transfers?: { sku: string; from: string; to: string; qty: number; occurredAt: string }[];
   marketplaceEvents?: { source: string; event: MarketplaceEvent }[];
-}
-
-const FIXTURES_DIR = new URL("../../../fixtures/", import.meta.url);
-
-export function readFixture(name: string): Fixture {
-  return JSON.parse(readFileSync(new URL(`${name}.json`, FIXTURES_DIR), "utf8")) as Fixture;
 }
 
 /** Справочники фикстуры без операций (для сценариев, которые добавляют свои операции). */

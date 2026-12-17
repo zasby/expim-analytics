@@ -1,4 +1,4 @@
-import type { Db } from "../db/pool.js";
+import type { Db } from "../db/tx.js";
 import type { BusinessDate } from "./report.js";
 
 export interface StockLayerRow {

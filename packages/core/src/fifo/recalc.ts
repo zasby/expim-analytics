@@ -1,4 +1,4 @@
-import type { Db } from "../db/pool.js";
+import type { Db } from "../db/tx.js";
 import { enqueue } from "../queue/enqueue.js";
 import { rebuildDailyPnl } from "../pnl/dailyPnl.js";
 import { KIND_RANK, minDate, type EventKind } from "../ledger/order.js";

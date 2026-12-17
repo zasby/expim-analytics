@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { withTx } from "../db/pool.js";
+import { withTx } from "../db/tx.js";
 import { recalcPair, type RecalcStats } from "../fifo/recalc.js";
 import { EPOCH } from "../ledger/order.js";
 import { lockPairs } from "./locks.js";

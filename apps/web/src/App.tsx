@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePurchases, useReference, useReport, useSales, useStock, useDaily, type Slice } from "./api";
+import { IS_DEMO, usePurchases, useReference, useReport, useSales, useStock, useDaily, type Slice } from "./api";
 import { presetPeriod, todayMsk, type Period, type PresetId } from "./period";
 import { businessDateShort } from "./format";
 import { PeriodFilter } from "./components/PeriodFilter";
@@ -52,6 +52,33 @@ export function App() {
   }, [stale, queryClient]);
   const stockDate = businessDateShort(period.to);
 
+  // пока нет справочника и первого отчёта, нули на экране выглядели бы как «ничего не заработали»
+  if (reference.error) {
+    return (
+      <div className="app">
+        <div className="banner">Не удалось загрузить данные: {(reference.error as Error).message}</div>
+      </div>
+    );
+  }
+  if (!reference.data || (!report.data && !report.error)) {
+    return (
+      <div className="app">
+        <div className="boot card" role="status">
+          <div className="spinner" aria-hidden />
+          <div>
+            <b>{IS_DEMO ? "Запускаю Postgres в браузере…" : "Загружаю данные…"}</b>
+            {IS_DEMO && (
+              <div className="muted">
+                Первый запуск занимает несколько секунд: база создаётся по тем же миграциям, что и на сервере, и
+                заполняется данными задания.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <header className="topbar">
@@ -82,6 +109,27 @@ export function App() {
         }}
       />
 
+      {IS_DEMO && (
+        <div className="banner banner-info">
+          <span>
+            Демо: Postgres и учётное ядро работают прямо в браузере (PGlite). Добавленные операции видны только вам.
+          </span>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              const { resetDemo } = await import("./demo/backend");
+              await resetDemo();
+              setPreset("month");
+              setCustom(null);
+              await queryClient.resetQueries();
+              setToast("Демо сброшено к данным задания");
+            }}
+          >
+            Сбросить демо
+          </button>
+        </div>
+      )}
       {report.error && <div className="banner">Не удалось загрузить данные: {(report.error as Error).message}</div>}
       {stale?.stale && (
         <div className="banner" role="status">

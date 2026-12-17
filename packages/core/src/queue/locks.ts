@@ -1,4 +1,4 @@
-import type { Db } from "../db/pool.js";
+import type { Db } from "../db/tx.js";
 
 /**
  * Advisory-локи на пару (товар, склад) и на склады назначения перемещений из её хвоста:
