@@ -83,4 +83,20 @@ describe("API", () => {
     expect((await get("/api/purchases?from=2026-12-01&to=2026-12-31")).body).toHaveLength(3);
     expect((await get("/api/reference")).body.dataRange).toEqual({ from: "2026-12-01", to: "2026-12-07" });
   });
+
+  it("ошибки ввода — 400, а не 500", async () => {
+    expect((await get("/api/report?from=2026-02-31&to=2026-03-01")).status).toBe(400);
+    const unknownProduct = await post("/api/purchases", {
+      productId: 999, warehouseId: 1, qty: 1, unitCost: 100, occurredAt: "2026-12-08T10:00:00+03:00",
+    });
+    expect(unknownProduct.status).toBe(400);
+    const wrongFbo = await post("/api/sales", { ...saleB, productId: 1, marketplaceId: 2, warehouseId: 2, qty: 1 });
+    expect(wrongFbo.status).toBe(400);
+    expect(wrongFbo.body.error).toBe("Со склада FBO можно продавать только на его площадке");
+  });
+
+  it("ответ на запись сообщает, что пересчёт выполнен", async () => {
+    const res = await post("/api/sales", { ...saleB, qty: 1 });
+    expect(res.body).toMatchObject({ recalcPending: false });
+  });
 });

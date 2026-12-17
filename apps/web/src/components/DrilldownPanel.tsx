@@ -24,8 +24,10 @@ export function DrilldownPanel({ period, slice, title, onClose }: Props) {
 
   const expensesBySale = new Map<number, { type: keyof typeof EXPENSE_LABEL; amount: number }[]>();
   const looseExpenses: NonNullable<typeof data>["expenses"] = [];
+  // расход с продажей вне периода (например, логистика списана на следующий день) иначе нигде не показался бы
+  const salesInView = new Set((data?.operations ?? []).filter((o) => o.type === "sale").map((o) => o.id));
   for (const e of data?.expenses ?? []) {
-    if (e.saleId == null) looseExpenses.push(e);
+    if (e.saleId == null || !salesInView.has(e.saleId)) looseExpenses.push(e);
     else expensesBySale.set(e.saleId, [...(expensesBySale.get(e.saleId) ?? []), e]);
   }
 
@@ -113,11 +115,12 @@ export function DrilldownPanel({ period, slice, title, onClose }: Props) {
 
             {looseExpenses.length > 0 && (
               <>
-                <h3>Расходы без привязки к продаже</h3>
+                <h3>Расходы без продажи в этом периоде</h3>
                 {looseExpenses.map((e) => (
                   <div key={e.id} className="alloc">
                     <span>
                       {EXPENSE_LABEL[e.type]} · {dateTime(e.occurredAt)}
+                      {e.saleId != null && ` · к продаже №${e.saleId}`}
                     </span>
                     <span className="num">{money(e.amount)}</span>
                   </div>

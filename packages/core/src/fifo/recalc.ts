@@ -366,7 +366,8 @@ async function* streamEvents(db: Db, productId: number, warehouseId: number, T: 
        WHERE (ts, rank, id) > ($4::timestamptz, $5::int, $6::bigint)
        ORDER BY ts, rank, id
        LIMIT ${PAGE_SIZE}`,
-      [productId, warehouseId, T, ...cursor],
+      // нижняя граница двигается за курсором: страница не пересобирает весь хвост от T заново
+      [productId, warehouseId, cursor[0] === "-infinity" ? T : cursor[0], ...cursor],
     );
     for (const r of rows) {
       yield { kind: r.kind, id: r.id, ts: r.ts, rank: r.rank, qty: r.qty, saleId: r.sale_id, toWarehouseId: r.to_wh };

@@ -1,6 +1,8 @@
 import type pg from "pg";
 import { withTx, type Db } from "../db/pool.js";
 import { enqueue } from "../queue/enqueue.js";
+import { lockPairs } from "../queue/locks.js";
+import { recalcPair } from "../fifo/recalc.js";
 import { minDate } from "./order.js";
 
 export class ValidationError extends Error {
@@ -207,24 +209,51 @@ async function markTransferredLayers(db: Db, purchaseId: number, productId: numb
 }
 
 export async function recordSaleTx(db: Db, s: SaleInput, opts: { validateStock?: boolean } = {}): Promise<number> {
+  await assertWarehouseServesMarketplace(db, s.warehouseId, s.marketplaceId);
   if (opts.validateStock) {
-    const { rows } = await db.query<{ available: number }>(
-      `SELECT COALESCE(SUM(qty_remaining), 0) AS available FROM stock_layers
-       WHERE product_id = $1 AND warehouse_id = $2`,
-      [s.productId, s.warehouseId],
-    );
-    const available = rows[0]!.available;
-    if (s.qty > available) {
-      throw new ValidationError(`Недостаточно остатка: доступно ${available}, запрошено ${s.qty}`);
-    }
+    // проверка и запись под локом пары: параллельная продажа не пройдёт ту же проверку
+    await lockPairs(db, s.productId, s.warehouseId, s.occurredAt);
   }
+  const before = opts.validateStock ? await uncoveredQty(db, s.productId, s.warehouseId) : 0;
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO sales (marketplace_id, product_id, warehouse_id, qty, unit_price, occurred_at)
      VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     [s.marketplaceId, s.productId, s.warehouseId, s.qty, s.unitPrice, s.occurredAt],
   );
   await enqueue(db, { productId: s.productId, warehouseId: s.warehouseId, fifoFrom: s.occurredAt });
+  if (opts.validateStock) {
+    // Пробный пересчёт хвоста в этой же транзакции: продажа задним числом не должна
+    // оставить без себестоимости ни себя, ни более поздние продажи и перемещения.
+    await recalcPair(db, s.productId, s.warehouseId, s.occurredAt, null);
+    const shortage = (await uncoveredQty(db, s.productId, s.warehouseId)) - before;
+    if (shortage > 0) {
+      throw new ValidationError(`Недостаточно остатка: доступно ${Math.max(0, s.qty - shortage)}, запрошено ${s.qty}`);
+    }
+  }
   return rows[0]!.id;
+}
+
+/** Сколько единиц пары сейчас списано без слоя (не покрыто остатком). */
+async function uncoveredQty(db: Db, productId: number, warehouseId: number): Promise<number> {
+  const { rows } = await db.query<{ qty: number }>(
+    `SELECT COALESCE(SUM(qty), 0) AS qty FROM fifo_allocations
+     WHERE product_id = $1 AND warehouse_id = $2 AND layer_id IS NULL AND qty > 0`,
+    [productId, warehouseId],
+  );
+  return rows[0]!.qty;
+}
+
+/** Со склада FBO можно продавать только на его площадке. */
+async function assertWarehouseServesMarketplace(db: Db, warehouseId: number, marketplaceId: number): Promise<void> {
+  const { rows } = await db.query<{ type: string; marketplace_id: number | null }>(
+    "SELECT type, marketplace_id FROM warehouses WHERE id = $1",
+    [warehouseId],
+  );
+  const w = rows[0];
+  if (!w) throw new ValidationError("Склад не найден");
+  if (w.type === "fbo" && w.marketplace_id !== marketplaceId) {
+    throw new ValidationError("Со склада FBO можно продавать только на его площадке");
+  }
 }
 
 export async function updateSaleTx(db: Db, id: number, patch: Partial<Omit<SaleInput, "productId">>): Promise<void> {
@@ -236,6 +265,19 @@ export async function updateSaleTx(db: Db, id: number, patch: Partial<Omit<SaleI
     unitPrice: patch.unitPrice ?? old.unit_price,
     occurredAt: patch.occurredAt ?? old.occurred_at,
   };
+  await assertWarehouseServesMarketplace(db, next.warehouseId, next.marketplaceId);
+  // исправление продажи не должно сделать возвраты по ней невозможными
+  const { rows: ret } = await db.query<{ returned: number; first_return: Date | null }>(
+    "SELECT COALESCE(SUM(qty), 0) AS returned, MIN(occurred_at) AS first_return FROM returns WHERE sale_id = $1",
+    [id],
+  );
+  const { returned, first_return } = ret[0]!;
+  if (next.qty < returned) {
+    throw new ValidationError(`По продаже уже возвращено ${returned} шт — количество не может быть меньше`);
+  }
+  if (first_return && next.occurredAt >= first_return) {
+    throw new ValidationError("Продажа не может быть позже или в момент возврата по ней");
+  }
   await db.query(
     `UPDATE sales SET marketplace_id = $2, warehouse_id = $3, qty = $4, unit_price = $5, occurred_at = $6,
                       updated_at = now()
@@ -278,8 +320,9 @@ export async function recordReturnTx(db: Db, r: ReturnInput): Promise<number> {
   if (r.qty > returnable) {
     throw new ValidationError(`Возврат ${r.qty} шт больше доступного к возврату (${returnable} шт)`);
   }
-  if (r.occurredAt < sale.occurred_at) {
-    throw new ValidationError("Возврат не может быть раньше продажи");
+  // строго позже: при равном моменте возврат (rank 1) провёлся бы раньше своей продажи (rank 2)
+  if (r.occurredAt <= sale.occurred_at) {
+    throw new ValidationError("Возврат должен быть позже продажи");
   }
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO returns (sale_id, product_id, warehouse_id, qty, occurred_at)
@@ -305,6 +348,9 @@ export async function recordExpenseTx(db: Db, e: ExpenseInput): Promise<number> 
   let warehouseId = e.warehouseId;
   if (e.saleId != null) {
     const sale = await one<SaleRow>(db, "SELECT * FROM sales WHERE id = $1", [e.saleId], "sale");
+    if (sale.product_id !== e.productId || sale.marketplace_id !== e.marketplaceId) {
+      throw new ValidationError("Расход относится к другому товару или площадке, чем продажа");
+    }
     warehouseId = sale.warehouse_id;
   }
   if (warehouseId == null) throw new ValidationError("Для расхода без продажи нужен склад");

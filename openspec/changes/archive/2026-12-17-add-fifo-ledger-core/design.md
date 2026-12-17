@@ -120,7 +120,7 @@ vitest на реальном Postgres из `docker-compose` (отдельная 
 
 ## Migration Plan
 
-Новая система, миграций с прежней нет. Развёртывание: `docker compose up -d`, затем `pnpm db:migrate`, затем `pnpm db:seed`. Откат: миграции `down`, данные восстанавливаются из `raw_events` повторной нормализацией.
+Новая система, миграций с прежней нет. Развёртывание: `docker compose up -d`, затем `pnpm db:migrate`, затем `pnpm db:seed`. Откат схемы: миграций `down` нет, прототип пересоздаёт схему (`pnpm db:reset`). Производные данные (`fifo_allocations`, `daily_pnl`, `qty_remaining`) восстанавливаются `pnpm recalc:full`. Первичные операции восстанавливаются из резервной копии БД: поступления и перемещения в `raw_events` не хранятся, оттуда можно повторно нормализовать только события площадок.
 
 ## Open Questions
 

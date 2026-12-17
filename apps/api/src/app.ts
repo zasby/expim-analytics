@@ -20,6 +20,15 @@ const PERIOD_QUERY = {
   properties: { from: DATE, to: DATE },
 } as const;
 
+/** Ошибки Postgres, вызванные входными данными, а не сбоем сервера. */
+const PG_CLIENT_ERRORS: Record<string, string> = {
+  "22007": "Некорректная дата",
+  "22008": "Некорректная дата",
+  "22P02": "Некорректное значение параметра",
+  "23503": "Товар, склад или площадка не найдены",
+  "23514": "Значение не проходит проверку",
+};
+
 interface Period {
   from: string;
   to: string;
@@ -32,11 +41,27 @@ export function buildApp(pool: pg.Pool, opts: { logger?: boolean } = {}): Fastif
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ValidationError) return reply.status(400).send({ error: err.message });
-    const e = err as { validation?: unknown; message: string; statusCode?: number };
+    const e = err as { validation?: unknown; message: string; statusCode?: number; code?: string };
     if (e.validation) return reply.status(400).send({ error: e.message });
+    const pgMessage = e.code ? PG_CLIENT_ERRORS[e.code] : undefined;
+    if (pgMessage) return reply.status(400).send({ error: pgMessage });
     app.log.error(err);
     return reply.status(e.statusCode ?? 500).send({ error: e.statusCode ? e.message : "Внутренняя ошибка" });
   });
+
+  /**
+   * Операция уже записана: сбой пересчёта не должен превращаться в 500 — клиент повторил бы
+   * запрос и создал дубль. Пометка остаётся в очереди, отчёт покажет «идёт пересчёт».
+   */
+  const drainAfterWrite = async (): Promise<boolean> => {
+    try {
+      await drainQueue(pool);
+      return true;
+    } catch (err) {
+      app.log.error(err, "recalc after write failed");
+      return false;
+    }
+  };
 
   const assertPeriod = (p: Period) => {
     if (p.from > p.to) throw new ValidationError("Начало периода позже конца");
@@ -107,8 +132,7 @@ export function buildApp(pool: pg.Pool, opts: { logger?: boolean } = {}): Fastif
     },
     async (req, reply) => {
       const id = await ledger.recordPurchase({ ...req.body, occurredAt: new Date(req.body.occurredAt) });
-      await drainQueue(pool);
-      return reply.status(201).send({ id });
+      return reply.status(201).send({ id, recalcPending: !(await drainAfterWrite()) });
     },
   );
 
@@ -147,8 +171,7 @@ export function buildApp(pool: pg.Pool, opts: { logger?: boolean } = {}): Fastif
         { ...req.body, occurredAt: new Date(req.body.occurredAt) },
         { validateStock: true },
       );
-      await drainQueue(pool);
-      return reply.status(201).send({ id });
+      return reply.status(201).send({ id, recalcPending: !(await drainAfterWrite()) });
     },
   );
 

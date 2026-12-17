@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePurchases, useReference, useReport, useSales, useStock, useDaily, type Slice } from "./api";
 import { presetPeriod, todayMsk, type Period, type PresetId } from "./period";
@@ -21,11 +21,13 @@ export function App() {
   const [custom, setCustom] = useState<Period | null>(null);
   const period = preset === "custom" && custom ? custom : presetPeriod(preset === "custom" ? "month" : preset, anchor, dataFrom);
 
-  const report = useReport(period);
-  const daily = useDaily(period);
-  const stock = useStock(period.to);
-  const sales = useSales(period);
-  const purchases = usePurchases(period);
+  // до справочника период ещё не известен (якорь — дата последних операций): не запрашиваем лишний месяц
+  const ready = reference.isSuccess;
+  const report = useReport(period, ready);
+  const daily = useDaily(period, ready);
+  const stock = useStock(period.to, ready);
+  const sales = useSales(period, ready);
+  const purchases = usePurchases(period, ready);
 
   const [tab, setTab] = useState<TabId>("sales");
   const [drill, setDrill] = useState<{ slice: Slice; title: string } | null>(null);
@@ -41,6 +43,13 @@ export function App() {
 
   const rows = report.data?.rows ?? [];
   const stale = report.data?.freshness;
+
+  // пересчёт закончился — обновляем остальные блоки, чтобы все цифры снова согласовались
+  const wasStale = useRef(false);
+  useEffect(() => {
+    if (wasStale.current && stale && !stale.stale) void queryClient.invalidateQueries();
+    wasStale.current = stale?.stale ?? false;
+  }, [stale, queryClient]);
   const stockDate = businessDateShort(period.to);
 
   return (

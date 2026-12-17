@@ -41,20 +41,32 @@ const opts = { placeholderData: keepPreviousData } as const;
 export const useReference = () =>
   useQuery({ queryKey: ["reference"], queryFn: () => request<Reference>("/api/reference") });
 
-export const useReport = (p: Period) =>
-  useQuery({ queryKey: ["report", p], queryFn: () => request<PnlReport>(`/api/report?${qs(p)}`), ...opts });
+/** Пока по периоду идёт пересчёт, отчёт переспрашивается каждые 2 секунды. */
+export const useReport = (p: Period, enabled = true) =>
+  useQuery({
+    queryKey: ["report", p],
+    queryFn: () => request<PnlReport>(`/api/report?${qs(p)}`),
+    enabled,
+    refetchInterval: (q) => (q.state.data?.freshness.stale ? 2000 : false),
+    ...opts,
+  });
 
-export const useDaily = (p: Period) =>
-  useQuery({ queryKey: ["daily", p], queryFn: () => request<DailyPoint[]>(`/api/daily?${qs(p)}`), ...opts });
+export const useDaily = (p: Period, enabled = true) =>
+  useQuery({ queryKey: ["daily", p], queryFn: () => request<DailyPoint[]>(`/api/daily?${qs(p)}`), enabled, ...opts });
 
-export const useStock = (asOf: string) =>
-  useQuery({ queryKey: ["stock", asOf], queryFn: () => request<StockReport>(`/api/stock?${qs({ asOf })}`), ...opts });
+export const useStock = (asOf: string, enabled = true) =>
+  useQuery({
+    queryKey: ["stock", asOf],
+    queryFn: () => request<StockReport>(`/api/stock?${qs({ asOf })}`),
+    enabled,
+    ...opts,
+  });
 
-export const useSales = (p: Period) =>
-  useQuery({ queryKey: ["sales", p], queryFn: () => request<SaleListItem[]>(`/api/sales?${qs(p)}`), ...opts });
+export const useSales = (p: Period, enabled = true) =>
+  useQuery({ queryKey: ["sales", p], queryFn: () => request<SaleListItem[]>(`/api/sales?${qs(p)}`), enabled, ...opts });
 
-export const usePurchases = (p: Period) =>
-  useQuery({ queryKey: ["purchases", p], queryFn: () => request<PurchaseListItem[]>(`/api/purchases?${qs(p)}`), ...opts });
+export const usePurchases = (p: Period, enabled = true) =>
+  useQuery({ queryKey: ["purchases", p], queryFn: () => request<PurchaseListItem[]>(`/api/purchases?${qs(p)}`), enabled, ...opts });
 
 export interface Slice {
   productId?: number;

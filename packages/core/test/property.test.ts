@@ -35,6 +35,31 @@ async function snapshot() {
   };
 }
 
+/** Инварианты учёта, которые должны держаться на любой истории операций. */
+async function assertInvariants() {
+  const q = async (sql: string) => (await pool.query(sql)).rows[0];
+  // остаток слоя не отрицательный и не больше поступившего
+  expect(await q("SELECT count(*)::int AS n FROM stock_layers WHERE qty_remaining < 0 OR qty_remaining > qty_in")).toEqual({ n: 0 });
+  // по каждой продаже списано ровно её количество
+  expect(
+    await q(`SELECT count(*)::int AS n FROM sales s
+             WHERE s.qty <> (SELECT COALESCE(SUM(qty), 0) FROM fifo_allocations a
+                             WHERE a.product_id = s.product_id AND a.consumer_type = 'sale' AND a.consumer_id = s.id)`),
+  ).toEqual({ n: 0 });
+  // возвращено не больше проданного, и каждый возврат позже своей продажи
+  expect(
+    await q(`SELECT count(*)::int AS n FROM sales s
+             WHERE (SELECT COALESCE(SUM(qty), 0) FROM returns r WHERE r.sale_id = s.id) > s.qty
+                OR EXISTS (SELECT 1 FROM returns r WHERE r.sale_id = s.id AND r.occurred_at <= s.occurred_at)`),
+  ).toEqual({ n: 0 });
+  // каждый возврат восстановил ровно своё количество
+  expect(
+    await q(`SELECT count(*)::int AS n FROM returns r
+             WHERE r.qty <> -(SELECT COALESCE(SUM(qty), 0) FROM fifo_allocations a
+                              WHERE a.product_id = r.product_id AND a.consumer_type = 'return' AND a.consumer_id = r.id)`),
+  ).toEqual({ n: 0 });
+}
+
 async function randomHistory(seed: number, steps: number) {
   const r = rng(seed);
   await loadFixture(pool, referenceOnly(assignment));
@@ -67,7 +92,8 @@ async function randomHistory(seed: number, steps: number) {
         await ledger.recordTransfer({ productId, fromWarehouseId: own, toWarehouseId: r.pick(fbo), qty: r.int(1, 3), occurredAt: ts() });
       } else if (op === 6 && sales.length) {
         const s = r.pick(sales);
-        await ledger.recordReturn({ saleId: s.id, qty: 1, occurredAt: new Date(s.at.getTime() + r.int(1, 72) * 3_600_000) });
+        // 0 ч — возврат в момент продажи: должен отклоняться, а не ломать себестоимость
+        await ledger.recordReturn({ saleId: s.id, qty: 1, occurredAt: new Date(s.at.getTime() + r.int(0, 72) * 3_600_000) });
       } else if (op === 7) {
         const p = r.pick(purchases);
         await ledger.updatePurchase(p, r.chance(0.5) ? { unitCost: rub(r.int(5, 12) * 100) } : { qty: r.int(1, 5) });
@@ -96,6 +122,7 @@ describe("инкрементальный пересчёт совпадает с 
       await drainQueue(pool, { concurrency: 2 });
       const full = await snapshot();
       expect(incremental).toEqual(full);
+      await assertInvariants();
     });
   }
 });

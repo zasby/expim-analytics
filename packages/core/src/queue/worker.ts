@@ -2,6 +2,7 @@ import type pg from "pg";
 import { withTx } from "../db/pool.js";
 import { recalcPair, type RecalcStats } from "../fifo/recalc.js";
 import { EPOCH } from "../ledger/order.js";
+import { lockPairs } from "./locks.js";
 
 const LEASE = "5 minutes";
 
@@ -42,7 +43,7 @@ export async function processClaimed(pool: pg.Pool, job: Claimed): Promise<Recal
   let stats: RecalcStats;
   try {
     stats = await withTx(pool, async (c) => {
-      await lockPairs(c, job);
+      await lockPairs(c, job.product_id, job.warehouse_id, job.fifo_dirty_from);
       return recalcPair(c, job.product_id, job.warehouse_id, job.fifo_dirty_from, job.pnl_dirty_from);
     });
   } catch (err) {
@@ -63,25 +64,6 @@ export async function processClaimed(pool: pg.Pool, job: Claimed): Promise<Recal
     ]);
   }
   return stats;
-}
-
-/**
- * Advisory-локи на пару и на склады назначения перемещений из её хвоста (их слои пересчёт
- * тоже меняет). Берутся в порядке warehouse_id — так два обработчика не захватят их крест-накрест.
- */
-async function lockPairs(c: pg.PoolClient, job: Claimed): Promise<void> {
-  const warehouses = new Set([job.warehouse_id]);
-  if (job.fifo_dirty_from) {
-    const { rows } = await c.query<{ to_warehouse_id: number }>(
-      `SELECT DISTINCT to_warehouse_id FROM transfers
-       WHERE product_id = $1 AND from_warehouse_id = $2 AND occurred_at >= $3`,
-      [job.product_id, job.warehouse_id, job.fifo_dirty_from],
-    );
-    for (const r of rows) warehouses.add(r.to_warehouse_id);
-  }
-  for (const w of [...warehouses].sort((a, b) => a - b)) {
-    await c.query("SELECT pg_advisory_xact_lock($1::int, $2::int)", [job.product_id, w]);
-  }
 }
 
 export interface DrainResult {

@@ -46,6 +46,9 @@ export async function ingestEvent(pool: pg.Pool, source: string, event: Marketpl
 
 export async function ingestEventTx(db: Db, source: string, event: MarketplaceEvent): Promise<IngestResult> {
   const hash = payloadHash(event);
+  // Лок по ключу события до проверки «есть ли уже»: FOR UPDATE по ещё не существующей строке
+  // ничего не блокирует, и две параллельные доставки создали бы две операции.
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 1))", [source, event.externalId]);
   const { rows: existing } = await db.query<{
     id: number;
     payload_hash: string;
@@ -62,7 +65,8 @@ export async function ingestEventTx(db: Db, source: string, event: MarketplaceEv
   const productId = await productByListing(db, marketplaceId, event.sku);
 
   if (productId == null) {
-    await upsertRaw(db, source, event, hash, "unmapped", null, null);
+    // связь с уже созданной операцией сохраняем: после появления листинга событие обновит её, а не создаст вторую
+    await upsertRaw(db, source, event, hash, "unmapped", prev?.normalized_id != null ? tableOf(event) : null, prev?.normalized_id ?? null);
     return "unmapped";
   }
 
@@ -103,6 +107,8 @@ export async function ingestEventTx(db: Db, source: string, event: MarketplaceEv
   await upsertRaw(db, source, event, hash, "applied", table, normalizedId);
   return prev ? "updated" : "created";
 }
+
+const tableOf = (event: MarketplaceEvent) => (event.kind === "sale" ? "sales" : "expenses");
 
 function payloadHash(event: MarketplaceEvent): string {
   const stable = JSON.stringify(event, Object.keys(event).sort());
